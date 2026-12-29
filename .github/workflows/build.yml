@@ -1,0 +1,44 @@
+name: Build APK ve EXE
+on:
+  workflow_dispatch:
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -o *.zip -d app
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable}
+      - working-directory: app
+        run: |
+          flutter create --org com.cocukmenu --project-name cocuk_menu_app --platforms=android . --no-pub
+          rm -rf test
+          flutter pub get
+          flutter build apk --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: telefon-apk
+          path: app/build/app/outputs/flutter-apk/app-release.apk
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: Expand-Archive (Get-ChildItem *.zip)[0] -DestinationPath app
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable}
+      - working-directory: app
+        run: |
+          flutter create --org com.cocukmenu --project-name cocuk_menu_app --platforms=windows . --no-pub
+          if (Test-Path test) { Remove-Item test -Recurse -Force }
+          flutter pub get
+          flutter build windows --release
+          choco install innosetup -y --no-progress
+          $r = "build/windows/x64/runner/Release"
+          Copy-Item "$env:windir/System32/msvcp140.dll","$env:windir/System32/vcruntime140.dll","$env:windir/System32/vcruntime140_1.dll" $r
+          & "${env:ProgramFiles(x86)}/Inno Setup 6/ISCC.exe" installer.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bilgisayar-kurulum
+          path: app/Output/CocukMenuKurulum.exe
